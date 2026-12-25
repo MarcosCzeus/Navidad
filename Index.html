@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Feliz Navidad Canelita</title>
+<meta name="claude:search" content="Tarjeta navideña animada: un árbol de Navidad en 3D hecho solo con letras (ASCII) que crece, se decora con guirnalda, esferas, regalos, estrella y luces, y escribe Feliz Navidad Canelita. Se puede repetir y poner música de cajita musical.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;800&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#070b1c;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+nav{position:fixed;left:0;right:0;bottom:18px;display:flex;gap:10px;justify-content:center}
+button{min-height:44px;padding:0 20px;border-radius:22px;border:1px solid #ffd98a66;background:#0b1026e6;color:#ffe2a6;font:800 15px "JetBrains Mono",monospace;cursor:pointer}
+button:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
+.video nav{display:none}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Árbol de Navidad hecho de letras que gira bajo la nieve, con el mensaje Feliz Navidad Canelita"></canvas>
+<nav><button id="musica">Ver con música</button><button id="otra">Repetir</button></nav>
+<script>
+{
+const LINEAS = ["FELIZ NAVIDAD", "CANELITA"];
+const TAU = Math.PI * 2, ALTO = 2.2;
+// momentos de la animación, en segundos
+const CRECE = 1.9, ORO = 6.1, BOLAS = 9, CAJAS = 11.8, ESTRELLA = 16.2, LUZ = 16.7, DESEO = 18.8;
+
+let semilla = 24;
+const azar = (a = 1, b = 0) => {
+  semilla = (semilla + 0x6D2B79F5) | 0;
+  let r = Math.imul(semilla ^ semilla >>> 15, 1 | semilla);
+  r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r;
+  return b + (a - b) * (((r ^ r >>> 14) >>> 0) / 4294967296);
+};
+const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const suave = v => (v = lim(v), v * v * (3 - 2 * v));
+
+const LETRAS = "XYV8$&S%oO0=NH#*+:.|'-^Aa";
+const puntos = [], grupos = [], focos = [], puntas = [];
+const ROJO = [235, 40, 48], ORO_C = [255, 190, 82], AZUL = [62, 96, 240];
+const VERDE = [40, 168, 58], BLANCO = [225, 232, 255];
+
+const grupo = (x, y, z, t, tipo) => grupos.push({ x, y, z, t, tipo, s: 1, dy: 0 }) - 1;
+const poner = (g, p, n, color, t, letras) =>
+  puntos.push([g, ...p, ...n, ...color, t, LETRAS.indexOf(letras[azar(letras.length) | 0])]);
+const radio = y => 0.94 * Math.pow(1 - lim(y / ALTO), 0.9) + 0.02;
+
+// ---------- el árbol crece, rama por rama
+function crecer() {
+  for (let piso = 0; piso < 18; piso++) {
+    const u = piso / 17, y = 0.2 + u * 1.99;
+    const largo = radio(y) * 1.06, ramas = Math.round(14 - 8 * u);
+    for (let r = 0; r < ramas; r++) {
+      const giro = TAU * (r + (piso % 2) / 2) / ramas + azar(.16);
+      puntas.push([giro, largo * azar(1, .9), y - .24 * largo]);
+      for (let k = 0; k < 60 + 170 * largo; k++) {
+        const s = Math.sqrt(azar()), ancho = azar(1, -1);
+        const a = giro + ancho * (1.25 - .55 * s) * Math.PI / ramas;
+        const d = s * largo, grueso = azar(.05, -.05);
+        const alto = y - .26 * largo * s * s + grueso;
+        const tono = (.16 + .92 * s ** 2) * (grueso > 0 ? 1.25 : .8);
+        const nieve = grueso > .035 && azar() < .16;
+        const color = nieve ? BLANCO : VERDE.map(c => c * tono * azar(1.3, .8));
+        poner(0, [d * Math.cos(a), alto, d * Math.sin(a)],
+          [.7 * Math.cos(a), .6, .7 * Math.sin(a)], color,
+          CRECE + lim(alto / ALTO) * 3.9 + azar(.15), "XYV8$&S%");
+      }
+    }
+  }
+}
+
+// ---------- la guirnalda dorada sube en espiral
+function guirnalda() {
+  for (let i = 0; i < 9000; i++) {
+    const k = (i / 9000) ** .8, y = .3 + k * 1.72;
+    const a = k * TAU * 5.4, cae = .035 * Math.sin(a * 2.5);
+    const r = radio(y) * .98 + .02, q = azar(TAU);
+    const g = .026 * Math.sqrt(azar());
+    poner(0, [(r + g * Math.cos(q)) * Math.cos(a),
+      y - .16 * r + cae + g * Math.sin(q),
+      (r + g * Math.cos(q)) * Math.sin(a)],
+      [Math.cos(a), .3, Math.sin(a)], ORO_C, ORO + k * 2.7, "S8oO0=");
+  }
+}
+
+// ---------- esferas de vidrio
+function esferas() {
+  const colores = [ROJO, ORO_C, ROJO, AZUL, ROJO, AZUL, ORO_C];
+  for (let i = 0; i < 46; i++) {
+    const p = puntas[(i * 37 + 5) % (puntas.length - 14)];
+    const g = grupo(p[1] * Math.cos(p[0]), p[2] - .05,
+      p[1] * Math.sin(p[0]), BOLAS + i / 46 * 2.5, "bola");
+    const r = .04 + .03 * p[1];
+    for (let k = 0; k < 190; k++) {
+      const v = azar(1, -1), a = azar(TAU), h = Math.sqrt(1 - v * v);
+      const n = [h * Math.cos(a), v, h * Math.sin(a)];
+      poner(g, n.map(c => c * r), n, colores[i % 7], 0, "oO0");
+    }
+  }
+}
+
+// ---------- ocho regalos caen en la nieve
+function regalos() {
+  const VERDE_R = [20, 140, 92], CLARO = [205, 214, 250];
+  const cajas = [
+    [.2, .4, .34, ROJO, ORO_C], [1.0, .34, .42, VERDE_R, ROJO],
+    [1.75, .3, .28, ORO_C, ROJO], [2.55, .38, .36, AZUL, BLANCO],
+    [3.3, .34, .3, ROJO, BLANCO], [4.1, .36, .44, CLARO, ROJO],
+    [4.9, .32, .3, AZUL, ORO_C], [5.65, .36, .32, VERDE_R, ORO_C]];
+  cajas.forEach(([a, w, h, papel, cinta], i) => {
+    const g = grupo(1.04 * Math.cos(a), 0, 1.04 * Math.sin(a), CAJAS + i * .48, "caja");
+    const c = Math.cos(a + i), s = Math.sin(a + i), m = w / 2;
+    const cara = (x, y, z, n, color, l) => poner(g, [x * c - z * s, y, x * s + z * c],
+      [n[0] * c - n[2] * s, n[1], n[0] * s + n[2] * c], color, 0, l);
+    for (let k = 0; k < 1500; k++) {
+      const p = azar(1, -1), q = azar(1, -1), lado = k % 5;
+      const lazo = Math.abs(p) < .17 || (lado > 3 && Math.abs(q) < .17);
+      const tapa = lado < 4 && q > .55 ? 1.25 : 1;
+      const color = lazo ? cinta : papel.map(v => v * tapa), l = lazo ? "XH" : "XNH#";
+      if (lado > 3) cara(p * m, h, q * m, [0, 1, 0], color, l);
+      else if (lado < 2) cara(p * m, (q + 1) / 2 * h, lado ? m : -m, [0, 0, lado ? 1 : -1], color, l);
+      else cara(lado > 2 ? m : -m, (q + 1) / 2 * h, p * m, [lado > 2 ? 1 : -1, 0, 0], color, l);
+    }
+    for (let k = 0; k < 240; k++) {
+      const v = azar(TAU), b = k % 2 ? 1 : -1, e = azar(.02, -.02);
+      cara(b * (.06 + .055 * Math.cos(v)), h + .045 + .04 * Math.sin(v), e,
+        [0, .5, .8], cinta, "oO");
+    }
+  });
+}
+
+// ---------- la estrella se abre en la punta
+function estrella() {
+  const g = grupo(0, ALTO + .13, 0, ESTRELLA, "estrella");
+  for (let k = 0; k < 2200; k++) {
+    const a = azar(TAU), pico = Math.abs(((a / TAU * 5) % 1) - .5) * 2;
+    const borde = .19 / (1 + 1.35 * (1 - pico)), r = borde * Math.sqrt(azar());
+    const luz = .75 + .45 * (((a / TAU * 10) | 0) % 2);
+    poner(g, [r * Math.sin(a), r * Math.cos(a), .05 * (1 - r / borde)],
+      [0, .4, .9], [255, 196, 70].map(c => c * luz), 0, "8$S*0");
+  }
+}
+
+// ---------- las luces despiertan de arriba hacia abajo
+function luces() {
+  const tonos = [0, 0, 0, 1, 0, 2, 0, 3];
+  for (let i = 0; i < 190; i++) {
+    const y = .1 + 1.98 * azar() ** 1.25, a = azar(TAU), r = radio(y) + .03;
+    focos.push({ x: r * Math.cos(a), y: y - .12 * r, z: r * Math.sin(a),
+      tono: tonos[i % 8], fase: azar(TAU), t: LUZ + (1 - y / ALTO) * 1.7 });
+  }
+}
+
+// ---------- y un deseo, escrito con luz
+function deseo(t) {
+  const letras = [];
+  let n = 0;
+  LINEAS.forEach((linea, fila) => [...linea].forEach((letra, i) => {
+    const edad = t - DESEO - n++ * .15;
+    if (edad < 0 || letra === " ") return;
+    const lista = edad > .34;
+    const busca = LETRAS[(edad * 30 + i * 7 | 0) % LETRAS.length];
+    letras.push({ fila, x: i - (linea.length - 1) / 2,
+      letra: lista ? letra : busca,
+      salto: .8 * Math.exp(-5 * edad) * Math.abs(Math.sin(11 * edad)),
+      brillo: 1 + 2 * Math.exp(-6 * Math.max(0, edad - .34)) });
+  }));
+  return letras;
+}
+
+// ---------- construir la escena
+grupo(0, 0, 0, 0, "fijo");
+crecer(); guirnalda(); esferas(); regalos(); estrella(); luces();
+const piso = grupo(0, 0, 0, 0, "piso");
+for (let i = 0; i < 7500; i++) {
+  const r = 2.3 * Math.sqrt(azar()), a = azar(TAU);
+  poner(piso, [r * Math.cos(a), -.02, r * Math.sin(a)], [0, 1, 0], [1, 1, 1], -9, ":.-='=");
+}
+const N = puntos.length, D = Array.from({ length: 11 }, (_, j) => Float32Array.from(puntos, p => p[j]));
+const [PG, PX, PY, PZ, NX, NY, NZ, CR, CG, CB, PT] = D, PL = Uint8Array.from(puntos, p => p[11]);
+puntos.length = 0;
+const chispas = Array.from({ length: 620 }, () => {
+  const a = azar(TAU), v = azar(1.25, .12) , radial = azar() < .5;
+  return { a: radial ? Math.round(a / TAU * 24) / 24 * TAU : a, v, l: LETRAS.indexOf("*+:.oO"[azar(6) | 0]), d: azar(1.4, .7) };
+});
+const copos = Array.from({ length: 170 }, () => ({ x: azar(), y: azar(), v: azar(.075, .03), f: azar(TAU), r: azar() < .07 ? azar(6, 3) : azar(1.7, .6) }));
+const astros = Array.from({ length: 420 }, () => ({ x: azar(), y: azar() ** 1.3 * .6, f: azar(TAU), g: azar() < .1 }));
+
+// ---------- lienzo
+const lienzo = document.getElementById("c"), x = lienzo.getContext("2d");
+const capa = (w = 1, h = 1) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const FUENTE = '"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace';
+let W, H, HS, S, U, cw, ch, cols, filas, x0, base, atlas, hoja, hx, malla, mx, pix, zb, lb, fondo, bosque, brillo, bx, halo, ox, dpr;
+const COLORES_FOCO = ["255,214,140", "255,80,80", "110,150,255", "255,130,210"];
+const chispasFoco = COLORES_FOCO.map(c => {
+  const s = capa(64, 64), q = s.getContext("2d"), g = q.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,245,1)"); g.addColorStop(.12, `rgba(${c},.95)`);
+  g.addColorStop(.35, `rgba(${c},.25)`); g.addColorStop(1, `rgba(${c},0)`);
+  q.fillStyle = g; q.fillRect(0, 0, 64, 64); return s;
+});
+
+function medir(w, h, d) {
+  dpr = d; W = lienzo.width = Math.round(w * d); H = lienzo.height = Math.round(h * d);
+  HS = H; S = Math.min(W, (H - 80 * d) * .74); U = S / 2.75;
+  cw = Math.max(5, Math.round(S / 100)); ch = Math.round(cw * 1.42);
+  cols = Math.ceil(W / cw); filas = Math.ceil(HS / ch); x0 = W / 2; base = (H - 70 * d - 3.55 * U) / 2 + 2.7 * U;
+  atlas = capa(cw * LETRAS.length, ch); const q = atlas.getContext("2d");
+  q.font = `800 ${cw * 1.62}px ${FUENTE}`; q.textAlign = "center"; q.textBaseline = "middle"; q.fillStyle = "#fff";
+  [...LETRAS].forEach((l, i) => q.fillText(l, (i + .5) * cw, ch * .54));
+  hoja = capa(cols * cw, filas * ch); hx = hoja.getContext("2d");
+  malla = capa(cols, filas); mx = malla.getContext("2d"); pix = mx.createImageData(cols, filas);
+  zb = new Float32Array(cols * filas); lb = new Uint8Array(cols * filas);
+  brillo = capa(Math.ceil(W / 6), Math.ceil(H / 6)); bx = brillo.getContext("2d");
+  halo = capa(Math.ceil(W / 22), Math.ceil(H / 22)); ox = halo.getContext("2d");
+  // cielo
+  fondo = capa(W, H); const f = fondo.getContext("2d"), g = f.createLinearGradient(0, 0, 0, HS);
+  g.addColorStop(0, "#0b1238"); g.addColorStop(.45, "#141f55"); g.addColorStop(.62, "#0c1230"); g.addColorStop(1, "#080b1a");
+  f.fillStyle = g; f.fillRect(0, 0, W, H);
+  // bosque de letras, se repite a lo ancho
+  bosque = capa(cols * cw, filas * ch); const b = bosque.getContext("2d");
+  b.font = `400 ${cw * 1.5}px ${FUENTE}`; b.textAlign = "center";
+  for (let c = 0; c < cols; c++) {
+    const k = c / cols * TAU, alto = (base - 1.46 * U) / ch + filas * (.025 * Math.sin(k * 3) + .015 * Math.sin(k * 11)) + Math.abs((c % 9) - 4) * 1.5 + ((c / 9 | 0) * 7 % 5) * 1.3;
+    b.fillStyle = "#080d22"; b.fillRect(c * cw, alto * ch, cw + 1, filas * ch);
+    for (let r = alto | 0; r < filas; r++) {
+      const p = (r - alto) / (filas - alto), v = (c * 7919 + r * 104729) % 100;
+      if (v > 78 - p * 40) continue;
+      b.fillStyle = `rgba(96,124,190,${.42 * (1 - p) ** 1.5 + .07})`;
+      b.fillText("|:.'|i"[v % 6], (c + .5) * cw, (r + .8) * ch);
+    }
+  }
+}
+
+function celda(sx, sy, d, r, g, b, l) {
+  const c = sx / cw | 0, f = sy / ch | 0;
+  if (sx < 0 || sy < 0 || c >= cols || f >= filas) return;
+  const k = f * cols + c;
+  if (d < zb[k]) return;
+  zb[k] = d; lb[k] = l; const j = k * 4, p = pix.data;
+  p[j] = r; p[j + 1] = g; p[j + 2] = b; p[j + 3] = 255;
+}
+
+const CP = Math.cos(.2), SP = Math.sin(.2), LEJOS = 7;
+function pintar(t) {
+  const giro = t * .32, ca = Math.cos(giro), sa = Math.sin(giro);
+  const encendido = suave((t - LUZ) / 1.8), destello = t < ESTRELLA ? 0 : Math.exp(-(t - ESTRELLA) * 1.7);
+  x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+  x.drawImage(fondo, 0, 0);
+  for (const a of astros) {
+    x.globalAlpha = .35 + .5 * Math.sin(t * 1.6 + a.f) ** 2; x.fillStyle = "#cfdcff";
+    const r = (a.g ? 1.5 : .8) * dpr;
+    x.fillRect(a.x * W, a.y * HS, r, r);
+    if (a.g) { x.fillRect(a.x * W - r, a.y * HS + r * .3, r * 3, r * .4); x.fillRect(a.x * W + r * .3, a.y * HS - r, r * .4, r * 3); }
+  }
+  x.globalAlpha = 1;
+  const w = bosque.width, corre = (t * 5 * dpr) % w;
+  x.drawImage(bosque, -corre, 0); x.drawImage(bosque, w - corre, 0);
+
+  zb.fill(-1e9); pix.data.fill(0);
+  for (const g of grupos) {
+    const e = t - g.t;
+    if (g.tipo === "bola") g.s = e < 0 ? 0 : 1 - Math.exp(-7 * e) * Math.cos(13 * e);
+    if (g.tipo === "estrella") g.s = e < 0 ? 0 : 1 - Math.exp(-5 * e) * Math.cos(10 * e);
+    if (g.tipo === "caja") { g.s = e < 0 ? 0 : 1; g.dy = e < .5 ? 3 * (1 - (e / .5) ** 2) : .22 * Math.abs(Math.sin((e - .5) * 9)) * Math.exp(-(e - .5) * 5); }
+  }
+  const ambiente = .95 + .4 * encendido + .5 * destello;
+  for (let i = 0; i < N; i++) {
+    const edad = t - PT[i], g = grupos[PG[i]];
+    if (edad < 0 || !g.s) continue;
+    const px = g.x + PX[i] * g.s, py = g.y + g.dy + PY[i] * g.s, pz = g.z + PZ[i] * g.s;
+    let X, Z, nx, nz;
+    if (g.tipo === "estrella") { X = px; Z = pz; nx = NX[i]; nz = NZ[i]; }
+    else { X = px * ca + pz * sa; Z = pz * ca - px * sa; nx = NX[i] * ca + NZ[i] * sa; nz = NZ[i] * ca - NX[i] * sa; }
+    const d = Z * CP + py * SP, k = LEJOS / (LEJOS - d) * U;
+    const sx = x0 + X * k, sy = base - (py * CP - Z * SP) * k;
+    if (g.tipo === "piso") {
+      const r = Math.hypot(PX[i], PZ[i]), cae = Math.max(0, 1 - r / 2.3), e = encendido * cae;
+      celda(sx, sy, d - 50, 26 + 40 * cae + 190 * e, 34 + 48 * cae + 105 * e, 62 + 62 * cae + 18 * e, PL[i]);
+      continue;
+    }
+    let l = (.42 + .75 * Math.max(0, -.35 * nx + .5 * NY[i] + .72 * nz)) * ambiente, blanco = 0;
+    const nac = g.t ? t - g.t : edad;
+    if (nac < 1.2 && PT[i] >= 0 && g.tipo !== "caja") blanco = 210 * Math.exp(-nac * 5);
+    if (g.tipo === "estrella") l = 1.05 + .15 * Math.sin(t * 3);
+    celda(sx, sy, d, CR[i] * l + blanco, CG[i] * l + blanco, CB[i] * l + blanco, PL[i]);
+  }
+  // estrella fugaz que siembra el árbol
+  if (t < CRECE + .5) for (let i = 0; i < 420; i++) {
+    const k = t / CRECE - (i / 420) * .34; if (k < 0 || k > 1) continue;
+    const e = 1 - i / 560, j = Math.sin(i * 91.7) * (cw * .5 + (1 - e) * cw * 2.2);
+    celda(x0 - S * .52 * (1 - k) + j, base - base * .95 * (1 - k ** 1.35) + Math.cos(i * 47) * cw, 90, 255 * e, 250 * e, 235 * e, i % 9);
+  }
+  // nieve que salta al caer cada regalo
+  for (const g of grupos) if (g.tipo === "caja") {
+    const e = t - g.t - .48; if (e < 0 || e > .9) continue;
+    for (let i = 0; i < 90; i++) {
+      const a = i * 2.4, r = .2 + e * (.4 + (i % 7) * .09), y = Math.max(0, e * (.9 + (i % 5) * .2) - 2.4 * e * e);
+      const px = g.x + r * Math.cos(a), pz = g.z + r * Math.sin(a), X = px * ca + pz * sa, Z = pz * ca - px * sa;
+      const d = Z * CP + y * SP, k = LEJOS / (LEJOS - d) * U, v = 230 * (1 - e / .9);
+      celda(x0 + X * k, base - (y * CP - Z * SP) * k, d, v, v, v + 25, 18 + i % 2);
+    }
+  }
+  // chispas de la estrella
+  const e = t - ESTRELLA, kE = LEJOS / (LEJOS - (ALTO + .13) * SP) * U, yE = base - (ALTO + .13) * CP * kE;
+  if (e > 0 && e < 2.6) for (const s of chispas) {
+    const v = 1 - e / (1.8 * s.d); if (v < .22) continue;
+    const r = s.v * (1 - Math.exp(-3.6 * e)) * U;
+    celda(x0 + r * Math.cos(s.a), yE + r * Math.sin(s.a) + .3 * U * e * e, -40, 255 * v, 205 * v, 105 * v, s.l);
+  }
+  // cada celda es una letra; la malla le da el color
+  hx.globalCompositeOperation = "source-over"; hx.clearRect(0, 0, hoja.width, hoja.height);
+  for (let f = 0, k = 0; f < filas; f++) for (let c = 0; c < cols; c++, k++)
+    if (zb[k] > -1e8) hx.drawImage(atlas, lb[k] * cw, 0, cw, ch, c * cw, f * ch, cw, ch);
+  mx.putImageData(pix, 0, 0);
+  hx.globalCompositeOperation = "source-in"; hx.imageSmoothingEnabled = false;
+  hx.drawImage(malla, 0, 0, hoja.width, hoja.height);
+  x.imageSmoothingEnabled = false; x.globalAlpha = .3; x.drawImage(malla, 0, 0, hoja.width, hoja.height);
+  x.imageSmoothingEnabled = true; x.globalAlpha = 1; x.drawImage(hoja, 0, 0);
+
+  bx.globalCompositeOperation = "source-over"; bx.clearRect(0, 0, brillo.width, brillo.height);
+  bx.drawImage(hoja, 0, 0, hoja.width / 6, hoja.height / 6);
+
+  // luces
+  x.globalCompositeOperation = "lighter";
+  for (const f of focos) {
+    const ed = t - f.t; if (ed < 0) continue;
+    const X = f.x * ca + f.z * sa, Z = f.z * ca - f.x * sa, d = Z * CP + f.y * SP, k = LEJOS / (LEJOS - d) * U;
+    const sx = x0 + X * k, sy = base - (f.y * CP - Z * SP) * k, q = (sy / ch | 0) * cols + (sx / cw | 0);
+    if (d < (zb[q] || 0) - .13) continue;
+    const r = cw * (2.3 + 3 * Math.exp(-4 * ed));
+    x.globalAlpha = .55 + .45 * Math.sin(t * 2.4 + f.fase);
+    x.drawImage(chispasFoco[f.tono], sx - r, sy - r, r * 2, r * 2);
+  }
+  x.globalAlpha = 1;
+  if (e > 0) {
+    const r = U * (.55 + 1.7 * destello), q = x.createRadialGradient(x0, yE, 0, x0, yE, r), a = .34 + .6 * destello;
+    q.addColorStop(0, `rgba(255,226,150,${a})`); q.addColorStop(.3, `rgba(255,190,90,${a * .3})`); q.addColorStop(1, "rgba(255,170,60,0)");
+    x.fillStyle = q; x.fillRect(x0 - r, yE - r, r * 2, r * 2);
+  }
+  // mensaje
+  const tam = [S * .072, S * .098], alturas = [base + .58 * U, base + .84 * U];
+  for (const c of [x, bx]) {
+    c.save(); if (c === bx) c.scale(1 / 6, 1 / 6);
+    c.globalCompositeOperation = "source-over"; c.textAlign = "center"; c.textBaseline = "alphabetic";
+    for (const l of deseo(t)) {
+      c.font = `800 ${tam[l.fila]}px ${FUENTE}`; c.globalAlpha = 1;
+      c.fillStyle = l.brillo > 1.4 ? "#fffdf2" : l.fila ? "#ffc56b" : "#ffe9b8";
+      c.fillText(l.letra, x0 + l.x * tam[l.fila] * .68, alturas[l.fila] - l.salto * tam[l.fila]);
+    }
+    c.restore();
+  }
+  ox.clearRect(0, 0, halo.width, halo.height); ox.drawImage(brillo, 0, 0, halo.width, halo.height);
+  x.globalCompositeOperation = "lighter"; x.imageSmoothingQuality = "high";
+  x.globalAlpha = .42; x.drawImage(brillo, 0, 0, W, H);
+  x.globalAlpha = .4; x.drawImage(halo, 0, 0, W, H);
+  // nevada
+  x.fillStyle = "#e6eeff";
+  for (const c of copos) {
+    const y = ((c.y + t * c.v * (c.r > 2 ? 1.6 : 1)) % 1) * HS, px = ((c.x + .02 * Math.sin(t * .7 + c.f) + 1) % 1) * W;
+    x.globalAlpha = c.r > 2 ? .13 : .6; x.beginPath(); x.arc(px, y, c.r * dpr, 0, TAU); x.fill();
+  }
+  x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+}
+
+// ---------- Noche de paz (1818) en cajita musical
+const COMPAS = 1.8, DURA = COMPAS * 16;
+const NOTAS = [[67, 1.5], [69, .5], [67, 1], [64, 3], [67, 1.5], [69, .5], [67, 1], [64, 3], [74, 2], [74, 1], [71, 3], [72, 2], [72, 1], [67, 3],
+  [74, 2], [74, 1], [77, 1.5], [74, .5], [71, 1], [72, 3], [76, 3], [72, 1.5], [67, .5], [64, 1], [67, 1.5], [65, .5], [62, 1], [60, 6]];
+const BAJOS = "CCCCGGCCGGCCCGCC", ACORDE = { C: [48, 55, 64], G: [43, 55, 62] };
+function tocar(ac, salida, inicio) {
+  const nota = (m, t, v, d) => [[1, 1], [2, .28], [4.1, .12]].forEach(([k, a]) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 440 * 2 ** ((m - 69) / 12) * k;
+    g.gain.setValueAtTime(0, inicio + t); g.gain.linearRampToValueAtTime(v * a, inicio + t + .006);
+    g.gain.exponentialRampToValueAtTime(.0001, inicio + t + d / Math.sqrt(k)); o.connect(g).connect(salida);
+    o.start(inicio + t); o.stop(inicio + t + d + .05);
+  });
+  let b = 0; for (const [m, d] of NOTAS
